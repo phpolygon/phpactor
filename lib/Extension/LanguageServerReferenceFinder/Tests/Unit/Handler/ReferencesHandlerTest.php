@@ -27,6 +27,9 @@ use Phpactor\TextDocument\ByteOffset;
 use Phpactor\TextDocument\ByteOffsetRange;
 use Phpactor\TextDocument\Location;
 use Phpactor\TextDocument\TextDocumentBuilder;
+use Phpactor\TextDocument\TextDocumentUri;
+use Phpactor\LanguageServer\Core\Rpc\ResponseMessage;
+use function Amp\Promise\wait;
 use Phpactor\WorseReflection\Core\TypeFactory;
 use Prophecy\Argument;
 use Prophecy\Prophecy\ObjectProphecy;
@@ -207,6 +210,35 @@ class ReferencesHandlerTest extends TestCase
             'kind' => 'end',
             'message' => 'Finding references failed: index unavailable',
         ], $end->params['value'] ?? null);
+    }
+
+    public function testDoesNotAskAgainWhenTheContinueRequestIsDismissed(): void
+    {
+        $location = new Location(TextDocumentUri::fromString(self::EXAMPLE_URI), ByteOffsetRange::fromInts(2, 2));
+        $this->finder->findReferences(Argument::cetera())->willYield([
+            PotentialLocation::surely($location),
+            PotentialLocation::surely($location),
+            PotentialLocation::surely($location),
+        ]);
+        $client = TestRpcClient::create();
+
+        // a negative soft timeout asks at the first reference
+        $tester = $this->createTester(softTimeout: -1, client: $client);
+        $promise = $tester->request(ReferencesRequest::METHOD, [
+            'textDocument' => ProtocolFactory::textDocumentIdentifier(self::EXAMPLE_URI),
+            'position' => ProtocolFactory::position(0, 0),
+            'context' => new ReferenceContext(false),
+        ]);
+
+        // the first response belongs to the creation of the progress token
+        $client->responseWatcher()->resolveLastResponse(null);
+        $client->responseWatcher()->resolveLastResponse(null);
+        $response = wait($promise);
+
+        self::assertInstanceOf(ResponseMessage::class, $response);
+        self::assertIsArray($response->result);
+        self::assertCount(3, $response->result);
+        self::assertCount(1, $client->transmitter()->filterByMethod('window/showMessageRequest'));
     }
 
     private function createTester(float $timeout = 60, float $softTimeout = 10, ?TestRpcClient $client = null): LanguageServerTester

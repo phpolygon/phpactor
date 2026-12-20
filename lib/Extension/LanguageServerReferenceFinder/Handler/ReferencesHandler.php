@@ -115,6 +115,10 @@ class ReferencesHandler implements Handler, CanRegisterCapabilities
                             $another,
                             $until,
                         );
+                        if ($selection === null) {
+                            // the request was dismissed: do not ask again, the hard timeout still applies
+                            $dontAsk = true;
+                        }
                         if ($selection == $no) {
                             break;
                         }
