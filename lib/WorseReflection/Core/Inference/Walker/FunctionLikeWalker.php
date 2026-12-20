@@ -19,6 +19,7 @@ use Phpactor\WorseReflection\Core\Inference\NodeContextFactory;
 use Phpactor\WorseReflection\Core\Inference\Variable;
 use Microsoft\PhpParser\Node\Expression\AnonymousFunctionCreationExpression;
 use Microsoft\PhpParser\Node\MethodDeclaration;
+use Microsoft\PhpParser\Node\PropertyElement;
 use Microsoft\PhpParser\Node\PropertyHook;
 use Microsoft\PhpParser\Node\Statement\FunctionDeclaration;
 use Microsoft\PhpParser\Node\Parameter;
@@ -26,6 +27,7 @@ use Phpactor\WorseReflection\Core\Inference\Walker;
 use Phpactor\WorseReflection\Core\Reflection\ReflectionMember;
 use Phpactor\WorseReflection\Core\Reflection\ReflectionProperty;
 use Phpactor\WorseReflection\Core\Type;
+use Phpactor\WorseReflection\Core\Type\MissingType;
 use Phpactor\WorseReflection\Core\Type\ReflectedClassType;
 
 class FunctionLikeWalker implements Walker
@@ -106,6 +108,9 @@ class FunctionLikeWalker implements Walker
         }
 
         if (null === $parameters) {
+            if ($node instanceof PropertyHook) {
+                $this->addImplicitHookValue($frame, $node);
+            }
             return;
         }
 
@@ -127,6 +132,36 @@ class FunctionLikeWalker implements Walker
 
             $frame->locals()->set(Variable::fromSymbolContext($context)->asDefinition());
         }
+    }
+
+    /**
+     * A set hook without parameter list receives the property as `$value`.
+     */
+    private function addImplicitHookValue(Frame $frame, PropertyHook $node): void
+    {
+        if ($node->hookKeyword?->getText($node->getFileContents()) !== 'set') {
+            return;
+        }
+
+        $element = $node->getFirstAncestor(PropertyElement::class);
+        if (!$element instanceof PropertyElement) {
+            return;
+        }
+
+        $propertyName = $element->variable?->getName();
+        $type = is_string($propertyName) ? $frame->properties()->byName($propertyName)->lastOrNull()?->type() : null;
+
+        $context = NodeContextFactory::create(
+            'value',
+            $node->getStartPosition(),
+            $node->getEndPosition(),
+            [
+                'symbol_type' => Symbol::VARIABLE,
+                'type' => $type ?? new MissingType(),
+            ]
+        );
+
+        $frame->locals()->set(Variable::fromSymbolContext($context)->asDefinition());
     }
 
     private function addAnonymousImports(Frame $frame, AnonymousFunctionCreationExpression $node): void

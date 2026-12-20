@@ -525,6 +525,96 @@ class UndefinedVariableProvider implements DiagnosticProvider
                 Assert::assertCount(0, $diagnostics);
             }
         );
+        yield new DiagnosticExample(
+            title: 'implicit value in set hook',
+            source: <<<'PHP'
+                <?php
+                class Foo
+                {
+                    public string $id = '' {
+                        set {
+                            $this->id = $value;
+                        }
+                    }
+                }
+                PHP,
+            valid: true,
+            assertion: function (Diagnostics $diagnostics): void {
+                Assert::assertCount(0, $diagnostics);
+            }
+        );
+        yield new DiagnosticExample(
+            title: 'implicit value in short set hook',
+            source: <<<'PHP'
+                <?php
+                class Foo
+                {
+                    public string $id = '' {
+                        set => strtolower($value);
+                    }
+                }
+                PHP,
+            valid: true,
+            assertion: function (Diagnostics $diagnostics): void {
+                Assert::assertCount(0, $diagnostics);
+            }
+        );
+        yield new DiagnosticExample(
+            title: 'explicit parameter of set hook',
+            source: <<<'PHP'
+                <?php
+                class Foo
+                {
+                    public string $id = '' {
+                        set(string $name) {
+                            $this->id = $name;
+                        }
+                    }
+                }
+                PHP,
+            valid: true,
+            assertion: function (Diagnostics $diagnostics): void {
+                Assert::assertCount(0, $diagnostics);
+            }
+        );
+        yield new DiagnosticExample(
+            title: 'value is not defined in get hook',
+            source: <<<'PHP'
+                <?php
+                class Foo
+                {
+                    public string $id = '' {
+                        get {
+                            return $value;
+                        }
+                    }
+                }
+                PHP,
+            valid: false,
+            assertion: function (Diagnostics $diagnostics): void {
+                Assert::assertCount(1, $diagnostics);
+                Assert::assertEquals('Undefined variable "$value"', $diagnostics->at(0)->message());
+            }
+        );
+        yield new DiagnosticExample(
+            title: 'value is not defined when set hook declares another parameter',
+            source: <<<'PHP'
+                <?php
+                class Foo
+                {
+                    public string $id = '' {
+                        set(string $name) {
+                            $this->id = $value;
+                        }
+                    }
+                }
+                PHP,
+            valid: false,
+            assertion: function (Diagnostics $diagnostics): void {
+                Assert::assertCount(1, $diagnostics);
+                Assert::assertEquals('Undefined variable "$value", did you mean "$name"', $diagnostics->at(0)->message());
+            }
+        );
     }
 
     public function enter(NodeContextResolver $resolver, Frame $frame, Node $node): iterable

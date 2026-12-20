@@ -1,0 +1,29 @@
+<?php
+
+class Example
+{
+    public string $name {
+        set {
+            wrAssertType('string', $value);
+        }
+    }
+
+    public ?int $age = null {
+        set {
+            wrAssertType('?int', $value);
+        }
+    }
+
+    /** @var list<string> */
+    public array $tags {
+        set => wrAssertType('array<int,string>', $value);
+    }
+
+    public string $other {
+        get {
+            wrAssertType('<missing>', $value);
+
+            return '';
+        }
+    }
+}
