@@ -47,8 +47,12 @@ class AutoConfigListener implements ListenerProviderInterface
                     new MessageActionItem(self::YES),
                     new MessageActionItem(self::NO)
                 );
-                $this->configurator->apply($change, $res->title === self::YES);
-                $changes++;
+
+                // a dismissed request is not an answer: leave the configuration alone
+                if ($res !== null) {
+                    $this->configurator->apply($change, $res->title === self::YES);
+                    $changes++;
+                }
 
                 // artificial delay to prevent neovim from producing concatenated prompts
                 yield delay(100);
