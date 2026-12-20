@@ -5,6 +5,8 @@ namespace Phpactor\Filesystem\Tests\Unit\Domain;
 use PHPUnit\Framework\Attributes\TestDox;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Generator;
+use Phpactor\Filesystem\Adapter\Simple\SimpleFilesystem;
+use Symfony\Component\Filesystem\Path;
 use Phpactor\Filesystem\Domain\FileList;
 use Phpactor\Filesystem\Domain\FilePath;
 use Phpactor\Filesystem\Tests\IntegrationTestCase;
@@ -243,6 +245,43 @@ class FileListTest extends IntegrationTestCase
                 '/src/package/test.php',
             ],
         ];
+    }
+
+    /**
+     * The indexer joins the patterns with the project root, on Windows this
+     * results in forward slashes behind a drive letter.
+     */
+    public function testExcludesPatternsBelowADriveLetterRoot(): void
+    {
+        $list = FileList::fromFilePaths([
+            FilePath::fromString('C:/project/vendor/composer/autoload.php'),
+            FilePath::fromString('C:/project/src/Game.php'),
+        ])->includeAndExclude(
+            includePatterns: [Path::join('C:\\project', '/**/*.php')],
+            excludePatterns: [Path::join('C:\\project', '/vendor/composer/**/*')],
+        );
+
+        self::assertEquals(
+            ['C:/project/src/Game.php'],
+            array_map(fn (FilePath $path) => (string) $path, iterator_to_array($list, false))
+        );
+    }
+
+    public function testExcludesFilesFoundOnDisk(): void
+    {
+        $this->workspace()->put('src/Game.php', '<?php');
+        $this->workspace()->put('vendor/composer/autoload.php', '<?php');
+
+        $root = $this->workspace()->path('/');
+        $list = (new SimpleFilesystem(FilePath::fromString($root)))->fileList()->phpFiles()->includeAndExclude(
+            includePatterns: [Path::join($root, '/**/*.php')],
+            excludePatterns: [Path::join($root, '/vendor/composer/**/*')],
+        );
+
+        self::assertEquals(
+            [Path::join($root, 'src/Game.php')],
+            array_map(fn (FilePath $path) => (string) $path, iterator_to_array($list, false))
+        );
     }
 
     public function testContainingString(): void

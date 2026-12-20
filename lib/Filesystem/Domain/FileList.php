@@ -111,8 +111,9 @@ class FileList implements Iterator
                 return $aIsDynamic ? 1 : -1;
             }
 
-            $partsA = explode(DIRECTORY_SEPARATOR, $a);
-            $partsB = explode(DIRECTORY_SEPARATOR, $b);
+            // glob patterns use forward slashes on every platform
+            $partsA = explode('/', $a);
+            $partsB = explode('/', $b);
             $countDiff = count($partsA) <=> count($partsB);
             if ($countDiff !== 0) {
                 // Longer paths should come first
