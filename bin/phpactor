@@ -35,7 +35,13 @@ if (version_compare(PHP_VERSION, $minVersion) < 0) {
     exit(255);
 }
 
-$missingExtensions = array_filter(['mbstring', 'posix', 'tokenizer'], function (string $extension) {
+$requiredExtensions = ['mbstring', 'tokenizer'];
+// there is no posix extension for Windows and nothing needs it there
+if (PHP_OS_FAMILY !== 'Windows') {
+    $requiredExtensions[] = 'posix';
+}
+
+$missingExtensions = array_filter($requiredExtensions, function (string $extension) {
     return !extension_loaded($extension);
 });
 

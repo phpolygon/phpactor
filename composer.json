@@ -5,7 +5,6 @@
     "require": {
         "php": "^8.2",
         "ext-mbstring": "*",
-        "ext-posix": "*",
         "ext-tokenizer": "*",
         "composer/xdebug-handler": "^3.0",
         "symfony/yaml": "^5.1",
@@ -56,6 +55,9 @@
         "rector/rector": "^2",
         "squizlabs/php_codesniffer": "^3.7",
         "symfony/var-dumper": "^6.4"
+    },
+    "suggest": {
+        "ext-posix": "Required on every platform except Windows"
     },
     "replace": {
         "phpactor/class-mover": "0.2.0",
